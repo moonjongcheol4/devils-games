@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>수식 신호등</title>
+<style>
+/*
+VOICE: 조용한 1:1 추리 대결 — 차분하고 또렷하게
+IDEA: 신호등 불빛이 켜지는 9칸 수식 타일
+PICTURE: 색 신호가 쌓이는 수식 기록판이 화면의 주인공
+COLOUR and TYPE: 숯빛 바탕, 흰 타일, 초록·노랑·빨강 신호 / 숫자는 세리프, UI는 고딕
+LAYOUT: 가로면 왼쪽 제출판·오른쪽 연습장, 세로면 탭으로 전환
+*/
+:root{--bg:#16171c;--panel:#20222a;--line:#343744;--ink:#f2f2f4;--muted:#a3a6b4;--accent:#ffcf4a;--g:#2ea44f;--y:#d9a92b;--r:#d4483e;--tile:#eceef3;--tileInk:#16171c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.hidden{display:none!important}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column}
+.center{overflow:auto;align-items:center;padding:24px 16px 40px}
+.card{width:min(720px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px}
+h1{font:700 clamp(30px,5vw,44px)/1.1 Georgia,"Times New Roman",serif;margin:0 0 6px}
+h2{font-size:22px;margin:0 0 8px}
+.lights{display:flex;gap:8px;margin:6px 0 12px}.lights i{width:22px;height:22px;border-radius:50%;display:block}
+.muted{color:var(--muted)}.small{font-size:14px}
+label.f{display:block;font-size:14px;color:var(--muted);margin:12px 0 6px}
+input[type=text],select{width:100%;height:50px;border-radius:10px;border:1px solid var(--line);background:#121317;color:var(--ink);font-size:18px;padding:0 12px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.btn{height:52px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:#2c2f3a;font-weight:700}
+.btn.primary{background:var(--accent);color:#1b1b1b;border-color:var(--accent)}
+.btn.big{width:100%;height:60px;font-size:19px;margin-top:14px}
+.toggle{display:flex;align-items:center;gap:10px;margin-top:14px;padding:12px;border-radius:12px;background:#17181e;border:1px solid var(--line)}
+.toggle input{width:24px;height:24px}
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:clamp(3px,.8vw,7px);width:min(100%,600px)}
+.t{aspect-ratio:1;border-radius:8px;background:var(--tile);color:var(--tileInk);display:flex;align-items:center;justify-content:center;font:700 clamp(18px,3.6vw,30px)/1 Georgia,"Times New Roman",serif;border:2px solid transparent;position:relative}
+.t.empty{background:#2a2d37}
+.t.cur{border-color:var(--accent);box-shadow:0 0 0 2px rgba(255,207,74,.25)}
+.t.g{background:var(--g);color:#fff}.t.y{background:var(--y);color:#1b1404}.t.r{background:var(--r);color:#fff}
+.t.flip{animation:flip .45s ease both}
+@keyframes flip{0%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+@media (prefers-reduced-motion:reduce){.t.flip{animation:none}}
+.keypad{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;width:min(100%,600px)}
+.k{height:clamp(44px,7vh,58px);border-radius:10px;border:0;background:#3a3d49;font:700 20px/1 Georgia,serif}
+.k.op{background:#4a4e5d}
+.k.kg{background:var(--g);color:#fff}.k.ky{background:var(--y);color:#1b1404}.k.kr{background:#26282f;color:#6d7080}
+.msg{min-height:24px;font-size:15px;margin:8px 0}
+.msg.ok{color:#7fe0a0}.msg.bad{color:#ff8e86}
+/* exchange */
+.code{font:700 clamp(34px,8vw,56px)/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:4px;text-align:center;padding:16px;border-radius:14px;background:#111216;border:2px dashed var(--accent);margin:10px 0}
+#oppCode{text-transform:uppercase;font:700 26px ui-monospace,Menlo,Consolas,monospace;letter-spacing:3px;text-align:center;height:60px}
+/* play */
+.top{display:flex;align-items:center;gap:10px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));border-bottom:1px solid var(--line)}
+.top .who{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .rd{color:var(--muted);white-space:nowrap}
+.top .sp{flex:1}
+.timer{font:700 26px/1 Georgia,serif;color:var(--accent);min-width:70px;text-align:right}
+.timer.low{color:var(--r)}
+.ib{height:42px;min-width:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:#1d1f26;font-size:15px;white-space:nowrap}
+.tabs{display:flex;gap:6px;padding:8px 12px 0}
+.tabs button{flex:1;height:44px;border-radius:10px 10px 0 0;border:1px solid var(--line);border-bottom:0;background:#1b1c22;font-weight:700;font-size:15px}
+.tabs button.on{background:var(--panel);color:var(--accent)}
+.body{flex:1;display:flex;min-height:0}
+.pane{flex:1;min-height:0;overflow:auto;padding:12px 14px;display:none}
+.pane.on{display:block}
+#pane-submit{flex-direction:column;align-items:center;gap:10px}
+#pane-submit.on{display:flex}
+.hist{width:min(100%,600px);display:flex;flex-direction:column;gap:6px}
+.hrow{display:flex;align-items:center;gap:8px}
+.hrow .no{width:28px;color:var(--muted);font-size:13px;text-align:right;flex:none}
+.hrow .tiles{flex:1}
+.hrow .t{font-size:clamp(15px,2.8vw,24px)}
+.miss{flex:1;color:var(--muted);font-size:14px;padding:8px;border:1px dashed var(--line);border-radius:8px;text-align:center}
+.after{width:min(100%,600px);text-align:center}
+@media (min-width:1000px) and (orientation:landscape){
+  .tabs .t-submit{display:none}
+  #pane-submit{display:flex!important;flex:0 0 52%;border-right:1px solid var(--line)}
+}
+/* grid */
+.grid{border-collapse:collapse;width:100%;max-width:640px;font-size:15px}
+.grid th,.grid td{border:1px solid #30333f;text-align:center;height:34px;padding:0}
+.grid th{color:var(--muted);font-weight:600;font-size:13px}
+.grid td.s{font:700 17px Georgia,serif;width:40px;color:var(--ink)}
+.grid td.c{cursor:pointer}
+.grid td.fx{background:var(--g);color:#fff;font-weight:800}
+.grid td.no{color:#5d6070}
+.grid td.mx{color:#ff8e86;font-weight:800}
+.grid td.mo{color:var(--y);font-weight:800}
+.grid tr.hd td{font:700 18px Georgia,serif;height:38px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{padding:5px 10px;border-radius:999px;background:#2a2c35;font-size:14px;border:1px solid transparent}
+.chip b{font-family:Georgia,serif;font-size:16px;margin-right:4px}
+.chip.c0{opacity:.45}.chip.cx{border-color:var(--g)}.chip.cm{border-color:var(--y)}
+.legend{font-size:13px;color:var(--muted);margin:8px 0}
+/* draw */
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.tools button{height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#1d1f26}
+.tools button.on{border-color:var(--accent);color:var(--accent)}
+#pad{width:100%;height:calc(100% - 52px);min-height:300px;background:#fbfbf7;border-radius:12px;touch-action:none;display:block}
+#pane-draw.on{display:flex;flex-direction:column}
+/* overlays */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.mcard{width:min(600px,100%);max-height:88vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px}
+.mcard ol{padding-left:20px}.mcard li{margin-bottom:8px}
+.mbtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0e0f12;border:1px solid var(--line);padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+#peek{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:55;padding:16px}
+.win{font-size:clamp(26px,5vw,40px);font-weight:800;text-align:center}
+@media (max-width:600px){.row2{grid-template-columns:1fr}.top .rd{display:none}}
+</style>
+</head>
+<body>
+<div id="nojs" style="position:fixed;left:0;right:0;top:0;z-index:99;background:#ffcf4a;color:#1b1b1b;padding:14px 16px;font:600 15px/1.5 sans-serif;text-align:center">⚠️ 지금은 <b>미리보기 화면</b>이라 게임이 작동하지 않아요.<br>아이폰은 파일 미리보기에서 게임이 안 돌아가요. 링크(웹 주소)로 열어 주세요.</div>
+
+<!-- 1. 시작 -->
+<section id="s-setup" class="screen center">
+  <div class="card">
+    <h1>수식 신호등</h1>
+    <div class="lights"><i style="background:var(--g)"></i><i style="background:var(--y)"></i><i style="background:var(--r)"></i></div>
+    <p class="muted">상대가 숨긴 9칸 등식을 색깔 신호만 보고 먼저 맞히는 1:1 추리 게임이에요. <b>각자 자기 기기</b>로 해요.</p>
+    <label class="f" for="myName">내 이름</label>
+    <input type="text" id="myName" maxlength="10" placeholder="예: 나">
+    <div class="row2">
+      <div><label class="f" for="tAns">정답 만드는 시간</label><select id="tAns"></select></div>
+      <div><label class="f" for="tRound">라운드마다 제출 시간</label><select id="tRound"></select></div>
+    </div>
+    <label class="toggle"><input type="checkbox" id="hard"><span><b>고수 모드</b><br><span class="small muted">연습장의 자동 정리(확정·제외 표시, 개수 정리, 자판 색)를 끄고 손으로만 추리해요.</span></span></label>
+    <button class="btn big" data-act="fs">⛶ 전체화면으로 보기</button>
+    <button class="btn primary big" data-act="toMake">정답 만들러 가기</button>
+    <button class="btn big" data-act="rules">규칙 보기</button>
+    <p class="small muted" style="margin-top:14px">두 사람 모두 같은 파일(같은 버전)로 해야 암호 코드가 맞아요.</p>
+  </div>
+</section>
+
+<!-- 2. 정답 만들기 -->
+<section id="s-make" class="screen center hidden">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>내 정답 만들기</h2><div class="timer" id="makeTimer"></div></div>
+    <p class="small muted">상대가 맞혀야 할 9칸 등식이에요. 상대 화면을 보지 않게 각자 만들어요.</p>
+    <div class="tiles" id="makeRow" style="margin:10px auto"></div>
+    <div class="msg" id="makeMsg"></div>
+    <div class="keypad" id="makeKeys" style="margin:0 auto"></div>
+    <button class="btn primary big" data-act="confirmAns" id="confirmBtn" disabled>이 정답으로 확정</button>
+  </div>
+</section>
+
+<!-- 3. 코드 교환 -->
+<section id="s-swap" class="screen center hidden">
+  <div class="card">
+    <h2>암호 코드 바꾸기</h2>
+    <p class="small muted">내 정답이 암호로 바뀐 코드예요. 상대에게 불러 주거나 보여 주세요. 코드만 봐서는 정답을 알 수 없어요.</p>
+    <div class="code" id="myCode"></div>
+    <label class="f" for="oppCode">상대가 불러 준 코드 입력</label>
+    <input type="text" id="oppCode" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX">
+    <div class="msg" id="swapMsg"></div>
+    <button class="btn primary big" data-act="startRound" id="startBtn" disabled>1라운드 시작</button>
+    <p class="small muted">둘이 "하나, 둘, 셋!" 하고 동시에 누르면 타이머가 같이 돌아가요.</p>
+  </div>
+</section>
+
+<!-- 4. 게임 -->
+<section id="s-play" class="screen hidden">
+  <header class="top">
+    <span class="who" id="pName"></span><span class="rd" id="pRound"></span><span class="sp"></span>
+    <span class="timer" id="roundTimer"></span>
+    <button class="ib" id="peekBtn" aria-label="내 정답 보기 (누르고 있기)">👁 내 정답</button>
+    <button class="ib" data-act="fs" aria-label="전체화면">⛶</button><button class="ib" data-act="menu" aria-label="메뉴">☰</button>
+  </header>
+  <nav class="tabs">
+    <button class="t-submit" data-tab="submit">제출</button>
+    <button data-tab="grid">추론표</button>
+    <button data-tab="check">검사기</button>
+    <button data-tab="draw">손글씨</button>
+  </nav>
+  <div class="body">
+    <div class="pane" id="pane-submit">
+      <div class="hist" id="hist"></div>
+      <div class="tiles" id="guessRow"></div>
+      <div class="msg" id="guessMsg"></div>
+      <div class="keypad" id="guessKeys"></div>
+      <div class="after" id="after"></div>
+    </div>
+    <div class="pane" id="pane-grid"></div>
+    <div class="pane" id="pane-check"></div>
+    <div class="pane" id="pane-draw">
+      <div class="tools">
+        <button data-pen="#16171c" class="on">✏️ 검정</button><button data-pen="#d4483e">빨강</button><button data-pen="#2f6fd6">파랑</button><button data-pen="erase">지우개</button><button data-act="clearPad">전체 지우기</button>
+      </div>
+      <canvas id="pad"></canvas>
+    </div>
+  </div>
+</section>
+
+<div id="modal" class="modal hidden"><div class="mcard" id="mcard"></div></div>
+<div id="peek" class="hidden"><div class="muted">내 정답 (손을 떼면 가려져요)</div><div class="tiles" id="peekRow"></div></div>
+<div id="toast"></div>
+
+<script>
+{
+'use strict';
+document.getElementById('nojs').remove();
+const SYM=['0','1','2','3','4','5','6','7','8','9','+','-','×','÷','^','='];
+const isOp=s=>SYM.indexOf(s)>=10;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const fmt=s=>{s=Math.max(0,Math.ceil(s));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
+
+/* ---------- 상태 ---------- */
+const blank=()=>Array(9).fill('');
+const fresh=()=>({phase:'setup',name:'',tAns:300,tRound:300,hard:false,myAns:blank(),myPos:0,oppAns:null,
+  rows:[],cur:blank(),pos:0,round:1,endAt:0,submitted:false,won:null,manual:{},chk:blank(),chkPos:0,tab:'submit',revealed:false});
+let S=Object.assign(fresh(),store.get('signal.v1',{}));
+const save=()=>store.set('signal.v1',S);
+
+/* ---------- 수식 계산 (정수만, BigInt) ---------- */
+function tokens(arr){const t=[];let n='';for(const s of arr){if(isOp(s)){if(n){t.push(n);n=''}t.push(s)}else n+=s}if(n)t.push(n);return t}
+function evalSide(t){
+  let i=0;const err=m=>{throw new Error(m)};
+  const num=()=>{const x=t[i++];if(x==null||isOp(x))err('수식 모양이 이상해요');return BigInt(x)};
+  const pow=()=>{const a=num();if(t[i]==='^'){i++;const b=pow();
+    if(a===0n&&b===0n)err('0^0은 쓸 수 없어요');if(a===0n||a===1n)return b===0n?1n:a;if(b>200n)err('수가 너무 커요');
+    const r=a**b;if(r.toString(2).length>4000)err('수가 너무 커요');return r}return a};
+  const term=()=>{let v=pow();while(t[i]==='×'||t[i]==='÷'){const o=t[i++],b=pow();
+    if(o==='×')v*=b;else{if(b===0n)err('0으로 나눌 수 없어요');if(v%b!==0n)err('나누어떨어지지 않아요 (정수만 돼요)');v/=b}}return v};
+  let v=term();while(t[i]==='+'||t[i]==='-'){const o=t[i++],b=term();v=o==='+'?v+b:v-b}
+  if(i!==t.length)err('수식 모양이 이상해요');return v;
+}
+function checkEq(a){
+  if(a.some(s=>!s))return{ok:false,msg:`9칸을 모두 채워 주세요 (${a.filter(Boolean).length}/9)`};
+  const eq=a.filter(s=>s==='=').length;
+  if(eq!==1)return{ok:false,msg:eq?'등호(=)는 1개만 쓸 수 있어요':'등호(=)가 1개 있어야 해요'};
+  if(isOp(a[0]))return{ok:false,msg:'맨 앞에 기호가 올 수 없어요 (음수로 시작 금지)'};
+  if(isOp(a[8]))return{ok:false,msg:'맨 끝에 기호가 올 수 없어요'};
+  for(let i=1;i<9;i++)if(isOp(a[i])&&isOp(a[i-1]))return{ok:false,msg:`${i}·${i+1}번 칸: 기호를 연달아 쓸 수 없어요`};
+  const tk=tokens(a);
+  for(const x of tk)if(!isOp(x)&&x.length>1&&x[0]==='0')return{ok:false,msg:`${x}: 0으로 시작하는 수는 안 돼요`};
+  const k=tk.indexOf('=');
+  try{const L=evalSide(tk.slice(0,k)),R=evalSide(tk.slice(k+1));
+    if(L!==R)return{ok:false,msg:`등식이 안 맞아요 (왼쪽 ${L}, 오른쪽 ${R})`};
+    if(L<0n)return{ok:false,msg:`양쪽 값이 음수(${L})예요. 음수는 안 돼요`};
+    return{ok:true,msg:`등식 성립! (${L} = ${R})`}}
+  catch(e){return{ok:false,msg:e.message}}
+}
+
+/* ---------- 색 신호: 초록 먼저, 노랑은 왼쪽부터 ---------- */
+function score(ans,g){
+  const res=Array(9).fill('r'),left={};
+  for(let i=0;i<9;i++){if(g[i]===ans[i])res[i]='g';else left[ans[i]]=(left[ans[i]]||0)+1}
+  for(let i=0;i<9;i++)if(res[i]!=='g'&&left[g[i]]>0){res[i]='y';left[g[i]]--}
+  return res;
+}
+
+/* ---------- 암호 코드 (인터넷 없이 정답을 주고받는 방법) ---------- */
+const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',M40=(1n<<40n)-1n,K1=0x9E3779B97Fn&M40,K2=0x5BD1E99543n&M40;
+const rotl=(v,n)=>((v<<BigInt(n))|(v>>BigInt(40-n)))&M40,rotr=(v,n)=>rotl(v,40-n);
+function encode(a){
+  let v=0n,c=0;a.forEach((s,i)=>{const k=SYM.indexOf(s);v|=BigInt(k)<<BigInt(4*i);c=(c+k*(i+3))%16});
+  v|=BigInt(c)<<36n;v=rotl(v^K1,13)^K2;
+  let o='';for(let i=0;i<8;i++){o+=ALPH[Number(v&31n)];v>>=5n}return o.slice(0,4)+'-'+o.slice(4);
+}
+function decode(str){
+  const s=String(str).toUpperCase().replace(/[^A-Z0-9]/g,'');if(s.length!==8)return null;
+  let v=0n;for(let i=7;i>=0;i--){const k=ALPH.indexOf(s[i]);if(k<0)return null;v=(v<<5n)|BigInt(k)}
+  v=rotr(v^K2,13)^K1;const a=[];let c=0;
+  for(let i=0;i<9;i++){const k=Number((v>>BigInt(4*i))&15n);a.push(SYM[k]);c=(c+k*(i+3))%16}
+  if(Number((v>>36n)&15n)!==c)return null;if(!checkEq(a).ok)return null;return a;
+}
+
+/* ---------- 추론 (자동 정리) ---------- */
+function infer(){
+  const cnt={};SYM.forEach(s=>cnt[s]={min:0,max:9});
+  cnt['='].min=1;cnt['='].max=1; // 규칙: 등호는 딱 1개
+  const fixed=Array(9).fill(null),no=[...Array(9)].map(()=>new Set());
+  for(const r of S.rows){if(!r.g)continue;
+    const n={},red={};
+    r.g.forEach((s,i)=>{if(r.res[i]!=='r')n[s]=(n[s]||0)+1;else red[s]=1;
+      if(r.res[i]==='g')fixed[i]=s;else no[i].add(s)});
+    for(const s of SYM){const k=n[s]||0;cnt[s].min=Math.max(cnt[s].min,k);if(red[s])cnt[s].max=Math.min(cnt[s].max,k)}
+  }
+  for(const s of SYM){const fx=fixed.filter(x=>x===s).length;
+    for(let i=0;i<9;i++){if(fixed[i]&&fixed[i]!==s)no[i].add(s);if(cnt[s].max===0)no[i].add(s);if(fx>=cnt[s].max&&fixed[i]!==s)no[i].add(s)}}
+  for(const s of SYM)if(isOp(s)){no[0].add(s);no[8].add(s)} // 규칙: 양 끝은 숫자
+  return{cnt,fixed,no};
+}
+function keyHints(){
+  const h={};if(S.hard)return h;
+  for(const r of S.rows){if(!r.g)continue;r.g.forEach((s,i)=>{const c=r.res[i];
+    if(c==='g')h[s]='kg';else if(c==='y'&&h[s]!=='kg')h[s]='ky';else if(c==='r'&&!h[s])h[s]='kr'})}
+  const{cnt}=infer();for(const s in h)if(h[s]==='kr'&&cnt[s].min>0)h[s]='ky';
+  return h;
+}
+
+/* ---------- 화면 조각 ---------- */
+const tileRow=(arr,opt={})=>arr.map((s,i)=>`<div class="t${!s?' empty':''}${opt.res?' '+opt.res[i]+(opt.flip?' flip':''):''}${opt.cur===i?' cur':''}" ${opt.tap?`data-${opt.tap}="${i}"`:''} style="${opt.flip?`animation-delay:${i*70}ms`:''}">${esc(s)}</div>`).join('');
+const keypad=(target,hints={})=>['1','2','3','4','5','6','7','8','9','0','+','-','×','÷','^','=','⌫','C'].map(k=>`<button class="k${isOp(k)||k==='⌫'||k==='C'?' op':''}${hints[k]?' '+hints[k]:''}" data-key="${k}" data-target="${target}" aria-label="${k==='⌫'?'지우기':k==='C'?'모두 지우기':k}">${k==='C'?'🗑':k}</button>`).join('');
+function show(id){for(const s of document.querySelectorAll('.screen'))s.classList.toggle('hidden',s.id!==id)}
+
+/* ---------- 입력 공통 ---------- */
+function typeKey(target,k){
+  const map={make:['myAns','myPos'],guess:['cur','pos'],check:['chk','chkPos']}[target];
+  const arr=S[map[0]];let p=S[map[1]];
+  if(k==='C'){S[map[0]]=blank();S[map[1]]=0}
+  else if(k==='⌫'){if(arr[p]){arr[p]=''}else if(p>0){p--;arr[p]=''}S[map[1]]=p}
+  else{arr[p]=k;S[map[1]]=Math.min(8,p+1)}
+  save();render();
+}
+
+/* ---------- 각 화면 그리기 ---------- */
+function renderSetup(){
+  const opts=[[0,'제한 없음'],[60,'1분'],[120,'2분'],[180,'3분'],[300,'5분'],[420,'7분'],[600,'10분']].map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
+  $('#tAns').innerHTML=opts;$('#tRound').innerHTML=opts;
+  $('#tAns').value=S.tAns;$('#tRound').value=S.tRound;$('#myName').value=S.name;$('#hard').checked=S.hard;
+}
+function renderMake(){
+  $('#makeRow').innerHTML=tileRow(S.myAns,{cur:S.myPos,tap:'mk'});
+  $('#makeKeys').innerHTML=keypad('make');
+  const c=checkEq(S.myAns);const m=$('#makeMsg');m.textContent=c.msg;m.className='msg '+(c.ok?'ok':S.myAns.some(Boolean)?'bad':'');
+  $('#confirmBtn').disabled=!c.ok;
+}
+function renderSwap(){
+  $('#myCode').textContent=encode(S.myAns);
+  const v=$('#oppCode').value,a=decode(v),m=$('#swapMsg');
+  if(!v.replace(/[^A-Za-z0-9]/g,'').length){m.textContent='';m.className='msg'}
+  else if(a){m.textContent='✓ 올바른 코드예요';m.className='msg ok'}
+  else{m.textContent=v.replace(/[^A-Za-z0-9]/g,'').length<8?'8글자를 모두 입력해 주세요':'코드가 맞지 않아요. 다시 확인해 주세요';m.className='msg bad'}
+  $('#startBtn').disabled=!a;
+}
+function renderPlay(){
+  $('#pName').textContent=S.name||'나';
+  $('#pRound').textContent=S.won?`${S.won.round}라운드에 정답!`:`${S.round}라운드`;
+  const wide=matchMedia('(min-width:1000px) and (orientation:landscape)').matches;
+  const tab=wide&&S.tab==='submit'?'grid':S.tab;
+  for(const b of document.querySelectorAll('.tabs button'))b.classList.toggle('on',b.dataset.tab===tab);
+  for(const p of document.querySelectorAll('.pane'))p.classList.toggle('on',p.id==='pane-'+tab);
+  // 기록
+  $('#hist').innerHTML=S.rows.map((r,i)=>`<div class="hrow"><span class="no">${i+1}</span>${r.g?`<div class="tiles">${tileRow(r.g,{res:r.res,flip:i===S.rows.length-1&&S.justFlipped})}</div>`:'<div class="miss">시간 안에 못 냈어요 (신호 없음)</div>'}</div>`).join('')||'<div class="muted small" style="text-align:center">아직 낸 수식이 없어요. 첫 두 줄은 서로 다른 글자를 고르게 넣어 정보를 모아 보세요.</div>';
+  S.justFlipped=false;
+  const playing=!S.won&&!S.submitted&&!S.revealed;
+  $('#guessRow').classList.toggle('hidden',!playing);$('#guessKeys').classList.toggle('hidden',!playing);
+  $('#guessRow').innerHTML=tileRow(S.cur,{cur:S.pos,tap:'gs'});
+  $('#guessKeys').innerHTML=keypad('guess',keyHints());
+  const gm=$('#guessMsg');
+  gm.innerHTML=playing?`<span class="muted">아무 수식이나 9칸만 채우면 돼요 (계산이 틀려도 OK)</span>`:'';
+  let a='';
+  if(S.won)a=`<div class="win">🎉 ${S.won.round}라운드에 정답!</div><p>정답을 맞힐 때 남은 시간 <b>${fmt(S.won.remain)}</b><br><span class="small muted">상대도 같은 라운드에 맞혔다면 남은 시간이 더 많은 사람이 이겨요.</span></p><button class="btn" data-act="reveal">상대 정답 확인</button> <button class="btn primary" data-act="newGame">새 게임</button>`;
+  else if(S.revealed)a=`<p>상대 정답</p><div class="tiles" style="margin:0 auto">${tileRow(S.oppAns,{res:Array(9).fill('g')})}</div><button class="btn primary big" data-act="newGame">새 게임</button>`;
+  else if(S.submitted)a=`<p class="muted">${S.round}라운드 제출 완료! 상대도 냈으면 같이 누르세요.</p><button class="btn primary big" data-act="nextRound">${S.round+1}라운드 시작 ▶</button>`;
+  else a=`<button class="btn primary big" data-act="submit" ${S.cur.every(Boolean)?'':'disabled'}>제출하고 신호 보기</button>`;
+  $('#after').innerHTML=a;
+  renderGrid();renderCheck();tick();
+}
+function renderGrid(){
+  const{cnt,fixed,no}=infer(),hard=S.hard;
+  let h=`<div class="legend">${hard?'고수 모드: 자동 정리가 꺼져 있어요. 칸을 눌러 직접 표시하세요.':'<b style="color:var(--g)">초록</b> 확정 · 흐린 ✕ 자동 제외 · 칸을 누르면 직접 표시 (✕ 없음 → ○ 있을 듯 → 지움)'}</div>`;
+  h+='<table class="grid"><tr><th></th>'+[...Array(9)].map((_,i)=>`<th>${i+1}</th>`).join('')+'</tr>';
+  h+='<tr class="hd"><td class="s">?</td>'+fixed.map(f=>`<td class="${!hard&&f?'fx':''}">${!hard&&f?esc(f):''}</td>`).join('')+'</tr>';
+  for(const s of SYM){h+=`<tr><td class="s">${esc(s)}</td>`;
+    for(let i=0;i<9;i++){const m=S.manual[i+s];let cls='c',tx='';
+      if(m==='x'){cls+=' mx';tx='✕'}else if(m==='o'){cls+=' mo';tx='○'}
+      else if(!hard&&fixed[i]===s){cls+=' fx';tx='●'}else if(!hard&&no[i].has(s)){cls+=' no';tx='✕'}
+      h+=`<td class="${cls}" data-cell="${i}|${s}" aria-label="${i+1}번 칸 ${s}">${tx}</td>`}
+    h+='</tr>'}
+  h+='</table>';
+  if(!hard){h+='<h3 style="margin:16px 0 4px">글자 개수 정리</h3><div class="chips">'+SYM.map(s=>{const c=cnt[s];
+      let t,cl='';if(c.max===0){t='없음';cl='c0'}else if(c.min===c.max){t=`정확히 ${c.min}개`;cl='cx'}else if(c.min>0){t=`${c.min}개 이상`;cl='cm'}else t='?';
+      return `<span class="chip ${cl}"><b>${esc(s)}</b>${t}</span>`}).join('')+'</div><div class="legend">빨강은 "없다"가 아니라 "그 개수 이상은 없다"는 뜻이에요. 초록을 먼저 세고 남은 개수로 노랑을 줘요.</div>'}
+  $('#pane-grid').innerHTML=h;
+}
+function renderCheck(){
+  const c=checkEq(S.chk);let res='';
+  if(S.chk.every(Boolean)){
+    const bad=S.rows.map((r,i)=>r.g&&score(S.chk,r.g).join('')!==r.res.join('')?i+1:0).filter(Boolean);
+    res=`<div class="msg ${c.ok?'ok':'bad'}">${c.ok?'✓ ':'✗ '}${esc(c.msg)}</div>`+
+      (S.rows.some(r=>r.g)?`<div class="msg ${bad.length?'bad':'ok'}">${bad.length?`✗ ${bad.join(', ')}번 줄 신호와 안 맞아요`:'✓ 지금까지 나온 신호와 모두 맞아요'}</div>`:'')+
+      (c.ok&&!bad.length&&S.rows.some(r=>r.g)?'<div class="msg ok">정답 후보예요! 제출해 볼까요?</div>':'');
+  }else res=`<div class="msg muted">정답일 것 같은 수식을 넣어 보세요. 등식이 맞는지, 지금까지 신호와 맞는지 알려 줘요.</div>`;
+  $('#pane-check').innerHTML=`<h3 style="margin:0 0 8px">후보 검사기</h3><div class="tiles" style="margin-bottom:8px">${tileRow(S.chk,{cur:S.chkPos,tap:'ck'})}</div>${res}<div class="keypad" style="margin-top:8px">${keypad('check')}</div><button class="btn" style="margin-top:10px" data-act="chkToGuess" ${S.chk.every(Boolean)&&!S.submitted&&!S.won?'':'disabled'}>이 수식을 제출 칸으로 옮기기</button>`;
+}
+function render(){
+  if(S.phase==='setup'){show('s-setup');renderSetup()}
+  else if(S.phase==='make'){show('s-make');renderMake()}
+  else if(S.phase==='swap'){show('s-swap');renderSwap()}
+  else{show('s-play');renderPlay()}
+  tick();
+}
+
+/* ---------- 타이머 ---------- */
+function tick(){
+  const left=S.endAt?(S.endAt-Date.now())/1000:null;
+  const el=S.phase==='make'?$('#makeTimer'):$('#roundTimer');
+  if(!el)return;
+  const active=S.phase==='make'||(S.phase==='play'&&!S.submitted&&!S.won&&!S.revealed);
+  if(!active||left===null){el.textContent='';return}
+  el.textContent=fmt(left);el.classList.toggle('low',left<=30);
+  if(left<=0&&S.phase==='play'){missRound()}
+  else if(left<=0&&S.phase==='make'&&!S.warned){S.warned=true;toast('정답 만드는 시간이 끝났어요! 얼른 확정해 주세요')}
+}
+setInterval(tick,250);
+function missRound(){S.rows.push({g:null});S.submitted=true;S.endAt=0;save();toast('시간 초과! 이번 라운드는 신호 없이 넘어가요');render()}
+
+/* ---------- 동작 ---------- */
+let mActs=[];
+function modal(html,btns){$('#mcard').innerHTML=html+'<div class="mbtns">'+btns.map((b,i)=>`<button class="btn ${b.cls||''}" data-m="${i}">${b.t}</button>`).join('')+'</div>';mActs=btns;$('#modal').classList.remove('hidden')}
+$('#modal').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;$('#modal').classList.add('hidden');const f=mActs[+b.dataset.m].f;if(f)f()});
+let tt;function toast(t){const b=$('#toast');b.textContent=t;b.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>b.classList.remove('show'),2200)}
+function rules(){modal(`<h2>규칙</h2><ol>
+<li>두 사람이 각자 <b>9칸짜리 정답 등식</b>을 몰래 만들어요. 쓸 수 있는 글자는 0~9, + - × ÷ ^(제곱) = 16가지예요.</li>
+<li>정답 등식의 조건: 계산이 맞아야 하고, <b>등호는 딱 1개</b>. 기호를 연달아 쓰기, 맨 앞을 기호(음수)로 시작하기, 계산 결과가 음수인 식, 07처럼 0으로 시작하는 수, 곱셈 기호 생략은 모두 금지. 나눗셈은 <b>나누어떨어질 때만</b> 돼요(카드로 표현할 수 있는 정수만).</li>
+<li>라운드마다 상대 정답을 향해 <b>아무 수식이나</b> 9칸 채워서 내요. 계산이 틀려도, 기호가 붙어 있어도 돼요.</li>
+<li>신호: <b style="color:var(--g)">초록</b> 그 자리에 정확히 있음 · <b style="color:var(--y)">노랑</b> 정답에 있지만 다른 자리 · <b style="color:var(--r)">빨강</b> 없거나, 정답에 있는 개수보다 많이 씀. 초록을 먼저 정하고, 노랑은 왼쪽부터 남은 개수만큼 줘요.</li>
+<li>시간 안에 못 내면 그 라운드는 신호 없이 넘어가요.</li>
+<li>9칸이 다 초록이면 정답! 먼저 맞힌 사람이 이기고, <b>같은 라운드에 둘 다 맞히면 남은 시간이 더 많은 사람</b>이 이겨요.</li></ol>`,[{t:'알겠어요',cls:'primary'}])}
+function startPlay(){S.phase='play';S.rows=[];S.round=1;S.cur=blank();S.pos=0;S.submitted=false;S.won=null;S.revealed=false;S.manual={};S.chk=blank();S.chkPos=0;S.endAt=S.tRound?Date.now()+S.tRound*1000:0;S.tab='submit';save();render()}
+const ACT={
+  rules,fs:()=>fullscreen(),
+  toMake:()=>{S.name=$('#myName').value.trim();S.tAns=+$('#tAns').value;S.tRound=+$('#tRound').value;S.hard=$('#hard').checked;
+    S.phase='make';S.myAns=blank();S.myPos=0;S.warned=false;S.endAt=S.tAns?Date.now()+S.tAns*1000:0;save();render()},
+  confirmAns:()=>{if(!checkEq(S.myAns).ok)return;modal(`<h2>이 정답으로 확정할까요?</h2><div class="tiles" style="margin:10px 0">${tileRow(S.myAns)}</div><p class="small muted">확정하면 바꿀 수 없어요.</p>`,[{t:'다시 고치기'},{t:'확정',cls:'primary',f:()=>{S.phase='swap';S.endAt=0;save();render()}}])},
+  startRound:()=>{const a=decode($('#oppCode').value);if(!a)return;S.oppAns=a;startPlay()},
+  submit:()=>{if(!S.cur.every(Boolean))return;
+    const remain=S.endAt?Math.max(0,(S.endAt-Date.now())/1000):null;
+    const res=score(S.oppAns,S.cur);S.rows.push({g:S.cur.slice(),res,remain});S.justFlipped=true;
+    S.submitted=true;S.endAt=0;
+    if(res.every(c=>c==='g')){S.won={round:S.round,remain:remain==null?0:remain}}
+    S.cur=blank();S.pos=0;save();render();
+    if(S.won)setTimeout(()=>toast('🎉 정답! 상대에게 알려 주세요'),700)},
+  nextRound:()=>{S.round++;S.submitted=false;S.endAt=S.tRound?Date.now()+S.tRound*1000:0;save();render()},
+  reveal:()=>{S.revealed=true;save();render()},
+  newGame:()=>{const keep={name:S.name,tAns:S.tAns,tRound:S.tRound,hard:S.hard};S=Object.assign(fresh(),keep);$('#oppCode').value='';save();render()},
+  chkToGuess:()=>{S.cur=S.chk.slice();S.pos=8;S.tab='submit';save();render();toast('제출 칸으로 옮겼어요')},
+  clearPad:()=>{const c=$('#pad');c.getContext('2d').clearRect(0,0,c.width,c.height)},
+  menu:()=>modal('<h2>메뉴</h2>',[{t:'규칙 보기',f:rules},{t:'전체화면',f:fullscreen},{t:'포기하고 상대 정답 보기',f:()=>modal('<h2>정말 포기할까요?</h2>',[{t:'취소'},{t:'포기',cls:'primary',f:ACT.reveal}])},{t:'처음으로',f:()=>modal('<h2>처음 화면으로 갈까요?</h2><p class="small muted">지금 게임 기록이 지워져요.</p>',[{t:'취소'},{t:'처음으로',cls:'primary',f:ACT.newGame}])},{t:'닫기',cls:'primary'}])
+};
+function fullscreen(){const d=document,el=d.documentElement;try{const p=(d.fullscreenElement||d.webkitFullscreenElement)?(d.exitFullscreen||d.webkitExitFullscreen).call(d):(el.requestFullscreen||el.webkitRequestFullscreen).call(el);if(p&&p.catch)p.catch(()=>toast('여기서는 전체화면이 막혀 있어요. 파일로 열어 주세요'))}catch(e){toast('여기서는 전체화면이 막혀 있어요')}}
+
+document.addEventListener('click',e=>{
+  const t=e.target;
+  const k=t.closest('[data-key]');if(k&&!k.disabled){typeKey(k.dataset.target,k.dataset.key);return}
+  const mk=t.closest('[data-mk]');if(mk){S.myPos=+mk.dataset.mk;render();return}
+  const gs=t.closest('[data-gs]');if(gs){S.pos=+gs.dataset.gs;render();return}
+  const ck=t.closest('[data-ck]');if(ck){S.chkPos=+ck.dataset.ck;render();return}
+  const cell=t.closest('[data-cell]');if(cell){const key=cell.dataset.cell.replace('|','');const m=S.manual[key];
+    if(!m)S.manual[key]='x';else if(m==='x')S.manual[key]='o';else delete S.manual[key];save();renderGrid();return}
+  const tab=t.closest('[data-tab]');if(tab){S.tab=tab.dataset.tab;save();renderPlay();if(S.tab==='draw')sizePad();return}
+  const b=t.closest('[data-act]');if(b&&!b.disabled&&ACT[b.dataset.act])ACT[b.dataset.act](b);
+});
+$('#oppCode').addEventListener('input',e=>{let v=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);e.target.value=v.length>4?v.slice(0,4)+'-'+v.slice(4):v;renderSwap()});
+$('#oppCode').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('#startBtn').disabled)ACT.startRound()});
+// 실제 키보드로도 입력 (컴퓨터용)
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  const target=S.phase==='make'?'make':S.phase==='play'?(S.tab==='check'?'check':(!S.submitted&&!S.won?'guess':null)):null;if(!target)return;
+  const m={'*':'×','x':'×','X':'×','/':'÷','Backspace':'⌫'};const k=m[e.key]||e.key;
+  if(SYM.includes(k)||k==='⌫'){e.preventDefault();typeKey(target,k)}
+  else if(e.key==='Enter'&&target==='guess')ACT.submit();
+});
+// 내 정답 누르고 있는 동안만 보기
+const peek=$('#peek'),pb=$('#peekBtn');
+const on=e=>{e.preventDefault();$('#peekRow').innerHTML=tileRow(S.myAns);peek.classList.remove('hidden')},off=()=>peek.classList.add('hidden');
+pb.addEventListener('pointerdown',on);pb.addEventListener('pointerup',off);pb.addEventListener('pointerleave',off);pb.addEventListener('pointercancel',off);peek.addEventListener('pointerup',off);
+
+/* ---------- 손글씨 연습장 ---------- */
+const pad=$('#pad'),ctx=pad.getContext('2d');let pen='#16171c',drawing=false,last=null;
+function sizePad(){const r=pad.getBoundingClientRect();if(!r.width)return;const dpr=window.devicePixelRatio||1;
+  const W=Math.round(r.width*dpr),H=Math.round(r.height*dpr);if(pad.width===W&&pad.height===H)return;
+  const old=pad.width?ctx.getImageData(0,0,pad.width,pad.height):null;pad.width=W;pad.height=H;if(old)ctx.putImageData(old,0,0)}
+const pt=e=>{const r=pad.getBoundingClientRect(),d=pad.width/r.width;return[(e.clientX-r.left)*d,(e.clientY-r.top)*d]};
+pad.addEventListener('pointerdown',e=>{sizePad();drawing=true;last=pt(e);try{pad.setPointerCapture(e.pointerId)}catch(_){}});
+pad.addEventListener('pointermove',e=>{if(!drawing)return;const p=pt(e),d=pad.width/pad.getBoundingClientRect().width;
+  ctx.lineCap='round';ctx.lineJoin='round';
+  if(pen==='erase'){ctx.globalCompositeOperation='destination-out';ctx.lineWidth=28*d}else{ctx.globalCompositeOperation='source-over';ctx.strokeStyle=pen;ctx.lineWidth=(e.pressure&&e.pointerType==='pen'?1.5+e.pressure*3:3)*d}
+  ctx.beginPath();ctx.moveTo(last[0],last[1]);ctx.lineTo(p[0],p[1]);ctx.stroke();last=p});
+['pointerup','pointercancel'].forEach(ev=>pad.addEventListener(ev,()=>drawing=false));
+for(const b of document.querySelectorAll('[data-pen]'))b.addEventListener('click',()=>{pen=b.dataset.pen;for(const x of document.querySelectorAll('[data-pen]'))x.classList.toggle('on',x===b)});
+window.addEventListener('resize',()=>{if(S.phase==='play')renderPlay();if(S.tab==='draw')sizePad()});
+
+render();
+}
+</script>
+</body>
+</html>
