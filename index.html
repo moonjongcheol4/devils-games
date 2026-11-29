@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>결승전 게임 모음</title>
+<style>
+/*
+VOICE: 짧고 반가운 입구 페이지
+IDEA: 두 게임으로 들어가는 큰 카드 두 장
+PICTURE: 각 게임의 색 신호(토큰·신호등)를 카드에 그림
+COLOUR and TYPE: 숯빛 바탕, 원색 포인트 / 세리프 제목
+LAYOUT: 가운데 정렬, 좁으면 세로로 쌓기
+*/
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:#16171c;color:#f2f2f4;font:16px/1.55 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;display:flex;align-items:center;justify-content:center;padding:28px 16px}
+main{width:min(860px,100%)}
+h1{font:700 clamp(30px,6vw,46px)/1.1 Georgia,"Times New Roman",serif;margin:0 0 8px;text-wrap:balance}
+p{color:#a3a6b4;margin:0 0 24px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+a.card{display:block;text-decoration:none;color:inherit;background:#20222a;border:1px solid #343744;border-radius:18px;padding:22px;transition:transform .15s,border-color .15s}
+a.card:hover,a.card:focus-visible{transform:translateY(-2px);border-color:#ffcf4a;outline:none}
+.dots{display:flex;gap:8px;margin-bottom:14px}.dots i{width:26px;height:26px;border-radius:50%;display:block}
+h2{margin:0 0 4px;font-size:24px}
+.card span{color:#a3a6b4;font-size:15px}
+.go{display:inline-block;margin-top:14px;font-weight:700;color:#ffcf4a}
+small{display:block;margin-top:22px;color:#6f7280}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){a.card{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>결승전 게임 모음</h1>
+  <p>태블릿·폰으로 둘이 하는 두뇌 게임이에요. 눌러서 바로 시작하세요.</p>
+  <div class="grid">
+    <a class="card" href="color-link.html">
+      <div class="dots"><i style="background:#d3232e"></i><i style="background:#e2671f"></i><i style="background:#f2ab1d"></i><i style="background:#2aa548"></i><i style="background:#22a9d6"></i></div>
+      <h2>컬러 링크</h2>
+      <span>같은 알파벳끼리 겹치지 않게 선으로 잇기 · 태블릿 한 대로 2인</span>
+      <div class="go">게임 시작 →</div>
+    </a>
+    <a class="card" href="signal.html">
+      <div class="dots"><i style="background:#2ea44f"></i><i style="background:#d9a92b"></i><i style="background:#d4483e"></i></div>
+      <h2>수식 신호등</h2>
+      <span>숨겨진 9칸 등식을 색 신호로 맞히기 · 각자 기기로 2인</span>
+      <div class="go">게임 시작 →</div>
+    </a>
+  </div>
+  <small>방송을 보고 따라 만든 팬 게임이에요. 원작 게임의 저작권은 해당 프로그램에 있어요.</small>
+</main>
+</body>
+</html>
