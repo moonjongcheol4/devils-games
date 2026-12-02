@@ -18,7 +18,8 @@ body{margin:0;min-height:100vh;background:#16171c;color:#f2f2f4;font:16px/1.55 -
 main{width:min(860px,100%)}
 h1{font:700 clamp(30px,6vw,46px)/1.1 Georgia,"Times New Roman",serif;margin:0 0 8px;text-wrap:balance}
 p{color:#a3a6b4;margin:0 0 24px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:860px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 a.card{display:block;text-decoration:none;color:inherit;background:#20222a;border:1px solid #343744;border-radius:18px;padding:22px;transition:transform .15s,border-color .15s}
 a.card:hover,a.card:focus-visible{transform:translateY(-2px);border-color:#ffcf4a;outline:none}
 .dots{display:flex;gap:8px;margin-bottom:14px}.dots i{width:26px;height:26px;border-radius:50%;display:block}
@@ -45,6 +46,12 @@ small{display:block;margin-top:22px;color:#6f7280}
       <div class="dots"><i style="background:#2ea44f"></i><i style="background:#d9a92b"></i><i style="background:#d4483e"></i></div>
       <h2>수식 신호등</h2>
       <span>숨겨진 9칸 등식을 색 신호로 맞히기 · 각자 기기로 2인</span>
+      <div class="go">게임 시작 →</div>
+    </a>
+    <a class="card" href="card-shogi.html">
+      <div class="dots"><i style="background:#d22b3a"></i><i style="background:#1f4fa6"></i></div>
+      <h2>카드 장기</h2>
+      <span>몰래 정한 카드 순서대로 말 움직이기 · 태블릿 한 대로 2인</span>
       <div class="go">게임 시작 →</div>
     </a>
   </div>

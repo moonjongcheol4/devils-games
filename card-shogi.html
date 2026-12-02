@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>카드 장기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 결승전 무대 — 무겁고 조용한 긴장감, 조작은 단순하게
+IDEA: 회색 돌판 위의 빨강·파랑 왕관 말, 엎어 둔 행마 카드
+PICTURE: 5×6 돌판이 화면 한가운데, 위아래로 두 사람의 카드 자리
+COLOUR and TYPE: 돌 회색 바탕, 빨강 #d22b3a · 파랑 #1f4fa6, 금색 포인트 / 제목 명조, UI 고딕
+LAYOUT: 위=파랑 자리(마주 앉으면 뒤집힘), 가운데=판, 아래=빨강 자리
+*/
+:root{--stone:#3a3d42;--stone2:#26282c;--line:#55595f;--ink:#f3f1ec;--muted:#b9b6ae;--gold:#c9a85a;--red:#d22b3a;--blue:#1f4fa6;--cell:#d9d7d1;--cell2:#cfcdc6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{color:var(--ink);font:16px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+ background:radial-gradient(120% 90% at 50% 40%,#55585e 0%,#3a3d42 45%,#222428 100%) fixed;}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .09 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")}
+button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hidden{display:none!important}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column}
+.serif{font-family:"Nanum Myeongjo",Georgia,"Batang",serif}
+/* setup */
+#setup{overflow:auto;align-items:center;padding:28px 16px 40px}
+.plaque{display:inline-block;padding:4px 18px;border:2px solid var(--gold);border-radius:6px;color:var(--gold);letter-spacing:4px;font:800 14px/1.6 Georgia,serif;background:linear-gradient(#2c2a24,#1c1b17)}
+.card{width:min(680px,100%);background:rgba(28,29,33,.88);border:1px solid var(--line);border-radius:18px;padding:22px}
+h1{font-size:clamp(34px,6vw,50px);line-height:1.1;margin:10px 0 6px}
+.muted{color:var(--muted)}.small{font-size:14px}
+label.f{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
+input[type=text],select{width:100%;height:50px;border-radius:10px;border:1px solid var(--line);background:#18191c;color:var(--ink);font-size:17px;padding:0 12px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dotlab{display:flex;align-items:center;gap:6px}.dotlab i{width:14px;height:14px;border-radius:50%;display:inline-block}
+.toggle{display:flex;align-items:center;gap:10px;margin-top:14px;padding:12px;border-radius:12px;background:#18191c;border:1px solid var(--line)}
+.toggle input{width:24px;height:24px;flex:none}
+.btn{height:52px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:#33363c;font-weight:700}
+.btn.gold{background:var(--gold);color:#1d1a12;border-color:var(--gold)}
+.btn.red{background:var(--red);border-color:var(--red)}
+.btn.big{width:100%;height:60px;font-size:19px;margin-top:14px}
+/* game layout */
+#game{padding:max(6px,env(safe-area-inset-top)) 8px max(6px,env(safe-area-inset-bottom));gap:6px}
+.side{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:rgba(20,21,24,.72);border:2px solid transparent;transition:border-color .2s}
+.side.turn{border-color:var(--gold)}
+.side.flip{transform:rotate(180deg)}
+.who{display:flex;flex-direction:column;gap:2px;min-width:86px}
+.who b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who .stars{color:var(--gold);font-size:14px;letter-spacing:2px}
+.who .tm{font:700 22px/1 Georgia,serif;color:var(--gold)}
+.who .tm.low{color:#ff7a7a}
+.faceup{flex:none}
+.info{flex:1;display:flex;flex-direction:column;gap:6px}
+.used{display:flex;gap:4px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)}
+.mini{padding:2px 8px;border-radius:999px;background:#2c2e33;font-size:13px;color:#ddd;text-decoration:line-through;text-decoration-color:#888}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.acts button{height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#2b2d32;font-size:14px}
+.msg{font-size:14px;color:var(--ink)}
+.boardWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+#board{display:grid;grid-template-columns:22px repeat(5,1fr);grid-template-rows:repeat(6,1fr) 22px;gap:0;filter:drop-shadow(0 12px 26px rgba(0,0,0,.55))}
+.lab{display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted)}
+.cell{position:relative;background:var(--cell);border:1px solid #9d9a92;display:flex;align-items:center;justify-content:center;padding:0}
+.cell.alt{background:var(--cell2)}
+.cell.tgtR::after,.cell.tgtB::after{content:"";position:absolute;inset:7%;border:3px solid;border-radius:4px;pointer-events:none}
+.cell.tgtR::after{border-color:rgba(210,43,58,.8)}.cell.tgtB::after{border-color:rgba(31,79,166,.85)}
+.cell.last{box-shadow:inset 0 0 0 4px rgba(201,168,90,.55)}
+.cell.sel{box-shadow:inset 0 0 0 5px var(--gold)}
+.dot{position:absolute;width:26%;height:26%;border-radius:50%;background:rgba(201,168,90,.9);pointer-events:none}
+.ring{position:absolute;inset:6%;border-radius:50%;border:5px solid rgba(201,168,90,.95);pointer-events:none}
+.pc{width:82%;aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 -6px 10px rgba(0,0,0,.28),inset 0 5px 8px rgba(255,255,255,.22),0 4px 8px rgba(0,0,0,.35);position:relative}
+.pc.r{background:radial-gradient(circle at 35% 30%,#ff6a73,var(--red) 55%,#9a1424)}
+.pc.b{background:radial-gradient(circle at 35% 30%,#5f8ef0,var(--blue) 55%,#122f6a)}
+.pc.small{width:62%}
+.pc svg{width:58%;height:58%}
+.pc.small svg{width:56%;height:56%}
+.pc.flip svg{transform:rotate(180deg)}
+/* cards */
+.kcard{width:96px;border-radius:10px;background:#f4f1e8;color:#1d1f24;border:2px solid #2a2f45;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding-bottom:6px}
+.kcard .kt{width:100%;background:#26305a;color:#fff;font-weight:800;font-size:14px;text-align:center;padding:2px 0}
+.kcard svg{width:70px;height:70px;margin-top:5px}
+.kcard .kd{font-size:11px;color:#555;line-height:1.2;text-align:center;padding:2px 4px 0}
+.kcard.back{background:repeating-linear-gradient(45deg,#2a2d47,#2a2d47 6px,#22253c 6px,#22253c 12px);border-color:var(--gold);height:128px;justify-content:center;color:var(--gold);font:800 26px Georgia,serif}
+.kcard.none{opacity:.3}
+@media (max-height:760px){.kcard{width:78px}.kcard svg{width:54px;height:54px}.kcard .kd{display:none}.kcard.back{height:96px}}
+/* overlays */
+.ov{position:fixed;inset:0;z-index:40;background:rgba(14,15,18,.97);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.ov .box{width:min(760px,100%);text-align:center}
+.ov h2{margin:4px 0 6px;font-size:clamp(22px,4vw,30px)}
+.pick{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:16px 0}
+.pick button{padding:0;border:0;background:none;position:relative;border-radius:12px}
+.pick button.on .kcard{opacity:.35}
+.pick .num{position:absolute;top:-8px;right:-8px;width:32px;height:32px;border-radius:50%;background:var(--gold);color:#1a1710;font:800 18px/32px Georgia,serif}
+.slots{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:6px 0 4px}
+.slot{width:96px;min-height:40px;border:2px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--muted)}
+.slot.f{border-style:solid;border-color:var(--gold);color:var(--ink);font-weight:700}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;z-index:60}
+.mcard{width:min(620px,100%);max-height:88vh;overflow:auto;background:#24262b;border:1px solid var(--line);border-radius:18px;padding:22px}
+.mcard ol{padding-left:20px}.mcard li{margin-bottom:8px}
+.mbtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
+#banner{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%) scale(.92);background:rgba(16,16,19,.94);border:2px solid var(--gold);padding:16px 28px;border-radius:16px;font-size:clamp(20px,4vw,30px);font-weight:800;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:70;text-align:center;white-space:pre-line}
+#banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#peek{position:fixed;left:50%;transform:translateX(-50%);z-index:65;background:#16171a;border:2px solid var(--gold);border-radius:14px;padding:10px;display:flex;gap:6px}
+@media (prefers-reduced-motion:reduce){#banner,.side{transition:none}}
+@media (max-width:560px){.row2{grid-template-columns:1fr}.who{min-width:70px}}
+</style>
+</head>
+<body>
+<div id="nojs" style="position:fixed;left:0;right:0;top:0;z-index:99;background:#c9a85a;color:#1b1b1b;padding:14px 16px;font:600 15px/1.5 sans-serif;text-align:center">⚠️ 지금은 미리보기 화면이라 게임이 작동하지 않아요. 크롬·사파리 같은 브라우저로 열어 주세요.</div>
+
+<section id="setup" class="screen">
+  <div class="card">
+    <span class="plaque">FINAL</span>
+    <h1 class="serif">카드 장기</h1>
+    <p class="muted">미리 몰래 정한 카드 순서대로만 말을 움직이는 1:1 두뇌 대결이에요. 태블릿 한 대로 둘이 해요.</p>
+    <div class="row2">
+      <div><label class="f dotlab" for="nR"><i style="background:var(--red)"></i>빨강 (아래쪽)</label><input type="text" id="nR" maxlength="10"></div>
+      <div><label class="f dotlab" for="nB"><i style="background:var(--blue)"></i>파랑 (위쪽)</label><input type="text" id="nB" maxlength="10"></div>
+    </div>
+    <div class="row2">
+      <div><label class="f" for="tMove">한 수 제한 시간</label><select id="tMove"><option value="0">제한 없음</option><option value="60">60초</option><option value="90">90초 (방송)</option><option value="120">120초</option><option value="180">180초</option></select></div>
+      <div><label class="f" for="tArr">카드 배치 시간</label><select id="tArr"><option value="0">제한 없음</option><option value="120">2분</option><option value="180">3분 (방송)</option><option value="300">5분</option></select></div>
+    </div>
+    <div class="row2">
+      <div><label class="f" for="wins">이기는 라운드 수</label><select id="wins"><option value="1">1승 (단판)</option><option value="2">2승 (3판 2선승, 방송)</option><option value="3">3승 (5판 3선승)</option></select></div>
+      <div></div>
+    </div>
+    <label class="toggle"><input type="checkbox" id="face"><span><b>마주 보고 앉기</b><br><span class="small muted">태블릿을 눕혀 놓고 마주 앉으면, 위쪽(파랑) 글자와 말을 거꾸로 돌려 줘요.</span></span></label>
+    <button class="btn gold big" data-act="start">게임 시작 (동전 던지기)</button>
+    <button class="btn big hidden" data-act="resume" id="resumeBtn">진행 중인 게임 이어하기</button>
+    <button class="btn big" data-act="rules">규칙 보기</button>
+    <button class="btn big" data-act="fs">⛶ 전체화면</button>
+  </div>
+</section>
+
+<section id="game" class="screen hidden">
+  <div class="side" id="sideB"></div>
+  <div class="boardWrap" id="boardWrap"><div id="board"></div></div>
+  <div class="side" id="sideR"></div>
+</section>
+
+<div id="ov" class="ov hidden"><div class="box" id="ovBox"></div></div>
+<div id="modal" class="modal hidden"><div class="mcard" id="mcard"></div></div>
+<div id="peek" class="hidden"></div>
+<div id="banner"></div>
+
+<script>
+{
+'use strict';
+document.getElementById('nojs').remove();
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const fmt=s=>{s=Math.max(0,Math.ceil(s));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
+
+/* ---------- 행마 카드 ---------- */
+const CARDS={
+  rat:{n:'쥐',e:'🐭',d:'상하좌우 1칸'},
+  horse:{n:'말',e:'🐴',d:'L자 점프, 뛰어넘기 가능'},
+  monkey:{n:'원숭이',e:'🐵',d:'주변 8칸 중 1칸'},
+  elephant:{n:'코끼리',e:'🐘',d:'대각선 1~2칸, 막히면 멈춤'},
+  giraffe:{n:'기린',e:'🦒',d:'상하좌우 정확히 2칸'}
+};
+const KEYS=Object.keys(CARDS);
+const OFF={rat:[[1,0],[-1,0],[0,1],[0,-1]],monkey:[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]],
+  horse:[[1,2],[2,1],[2,-1],[1,-2],[-1,-2],[-2,-1],[-2,1],[-1,2]],giraffe:[[2,0],[-2,0],[0,2],[0,-2]],
+  elephant:[[1,1],[2,2],[1,-1],[2,-2],[-1,1],[-2,2],[-1,-1],[-2,-2]]};
+function cardSVG(k){
+  let s='<svg viewBox="0 0 50 50">';
+  for(let y=0;y<5;y++)for(let x=0;x<5;x++){const hit=OFF[k].some(([dx,dy])=>dx===x-2&&dy===2-y);
+    s+=`<rect x="${x*10}" y="${y*10}" width="10" height="10" fill="${hit?'#f2d27a':'#fff'}" stroke="#b9b4a6" stroke-width=".6"/>`}
+  return s+'<circle cx="25" cy="25" r="3.6" fill="#b8323d"/></svg>';
+}
+const cardHTML=k=>k?`<div class="kcard"><div class="kt">${CARDS[k].e} ${CARDS[k].n}</div>${cardSVG(k)}<div class="kd">${CARDS[k].d}</div></div>`:`<div class="kcard back">?</div>`;
+
+/* ---------- 상태 ---------- */
+// 좌표: x 0~4 (a~e), y 0~5 (1~6). 빨강(0)은 1행, 파랑(1)은 6행
+const startPieces=()=>[
+  {o:0,big:1,x:2,y:0},{o:0,big:0,x:1,y:0},{o:0,big:0,x:3,y:0},{o:0,big:0,x:2,y:1},
+  {o:1,big:1,x:2,y:5},{o:1,big:0,x:1,y:5},{o:1,big:0,x:3,y:5},{o:1,big:0,x:2,y:4}].map((p,i)=>({...p,id:i,alive:true}));
+const GOAL=[{x:2,y:5},{x:2,y:0}]; // 빨강 큰 말의 목표 c6, 파랑 큰 말의 목표 c1
+let S=Object.assign({set:{nR:'',nB:'',tMove:90,tArr:180,wins:2,face:true},phase:'setup'},store.get('cardshogi.v1',{}));
+const names=()=>[S.set.nR||'빨강',S.set.nB||'파랑'];
+const save=()=>store.set('cardshogi.v1',S);
+
+/* ---------- 규칙: 갈 수 있는 칸 ---------- */
+const inB=(x,y)=>x>=0&&x<5&&y>=0&&y<6;
+const at=(x,y)=>S.pieces.find(p=>p.alive&&p.x===x&&p.y===y);
+function targets(pc,k){
+  const res=[];const tryAdd=(x,y)=>{if(!inB(x,y))return;const o=at(x,y);if(o&&o.o===pc.o)return;res.push({x,y,cap:!!o})};
+  if(k==='elephant'){
+    for(const[dx,dy]of[[1,1],[1,-1],[-1,1],[-1,-1]]){
+      const x1=pc.x+dx,y1=pc.y+dy;if(!inB(x1,y1))continue;const o=at(x1,y1);
+      if(o){if(o.o!==pc.o)res.push({x:x1,y:y1,cap:true});continue} // 1칸째에 말이 있으면 멈춤
+      res.push({x:x1,y:y1,cap:false});tryAdd(x1+dx,y1+dy);
+    }
+  }else for(const[dx,dy]of OFF[k])tryAdd(pc.x+dx,pc.y+dy);
+  return res;
+}
+const anyMove=(o,k)=>S.pieces.some(p=>p.alive&&p.o===o&&targets(p,k).length);
+
+/* ---------- 화면 ---------- */
+function show(id){for(const s of document.querySelectorAll('.screen'))s.classList.toggle('hidden',s.id!==id)}
+function crown(white=true){return `<svg viewBox="0 0 40 40"><path d="M6 30 L8 13 L15 20 L20 9 L25 20 L32 13 L34 30 Z" fill="${white?'#fff':'#eee'}"/><rect x="6" y="31" width="28" height="4" rx="1.5" fill="#fff"/></svg>`}
+function pawn(){return `<svg viewBox="0 0 40 40"><circle cx="20" cy="13" r="6" fill="#fff"/><path d="M11 33 Q20 16 29 33 Z" fill="#fff"/></svg>`}
+function renderBoard(){
+  const B=$('#board');let h='';
+  const sel=S.sel!=null?S.pieces[S.sel]:null;
+  const tg=sel?targets(sel,S.p[S.mover].face):[];
+  for(let row=5;row>=0;row--){
+    h+=`<div class="lab">${row+1}</div>`;
+    for(let x=0;x<5;x++){
+      const p=at(x,row);let cls='cell'+((x+row)%2?' alt':'');
+      if(x===2&&row===5)cls+=' tgtR';if(x===2&&row===0)cls+=' tgtB';
+      if(S.last&&((S.last.fx===x&&S.last.fy===row)||(S.last.tx===x&&S.last.ty===row)))cls+=' last';
+      if(sel&&sel.x===x&&sel.y===row)cls+=' sel';
+      const t=tg.find(q=>q.x===x&&q.y===row);
+      let inner='';
+      if(p)inner+=`<div class="pc ${p.o?'b':'r'}${p.big?'':' small'}${S.set.face&&p.o===1?' flip':''}">${p.big?crown():pawn()}</div>`;
+      if(t)inner+=t.cap?'<div class="ring"></div>':'<div class="dot"></div>';
+      h+=`<button class="${cls}" data-cell="${x},${row}" aria-label="${'abcde'[x]}${row+1}${p?(p.o?' 파랑':' 빨강')+(p.big?' 큰 말':' 작은 말'):''}">${inner}</button>`;
+    }
+  }
+  h+='<div></div>'+'abcde'.split('').map(c=>`<div class="lab">${c}</div>`).join('');
+  B.innerHTML=h;sizeBoard();
+}
+function sizeBoard(){const w=$('#boardWrap');if(!w.clientHeight)return;const cs=Math.floor(Math.min((w.clientWidth-30)/5,(w.clientHeight-30)/6));
+  const B=$('#board');B.style.width=(cs*5+22)+'px';B.style.height=(cs*6+22)+'px'}
+function renderSide(o){
+  const el=o?$('#sideB'):$('#sideR'),P=S.p[o],n=names(),active=S.phase==='turn'&&S.mover===o;
+  el.classList.toggle('flip',S.set.face&&o===1);el.classList.toggle('turn',active);
+  let msg='';
+  if(S.phase==='turn'){
+    if(active&&S.forced)msg=`⏰ 시간 초과! <b>${esc(n[1-o])}</b>님이 이 카드로 ${esc(n[o])}님 말을 대신 움직여요`;
+    else if(active)msg=anyMove(o,P.face)?'내 차례! 말을 골라 움직이세요':'이 카드로 움직일 수 있는 말이 없어요';
+    else msg='상대 차례예요';
+  }
+  const left=P.order.length;
+  el.innerHTML=`<div class="who"><b style="color:${o?'#8fb2ff':'#ff8f97'}">${esc(n[o])}</b><span class="stars">${'★'.repeat(S.score[o])}${'☆'.repeat(Math.max(0,S.set.wins-S.score[o]))}</span><span class="tm" id="tm${o}"></span></div>
+   <div class="faceup">${P.face?cardHTML(P.face):'<div class="kcard back none">-</div>'}</div>
+   <div class="info"><div class="msg">${msg}</div>
+    <div class="used">남은 카드 ${left}장 · 쓴 카드: ${P.used.length?P.used.map(k=>`<span class="mini">${CARDS[k].n}</span>`).join(''):'없음'}</div>
+    <div class="acts"><button data-peek="${o}">🔒 내 순서 (누르고 있기)</button>${active&&!anyMove(o,P.face)?`<button data-act="pass">패스</button>`:''}<button data-act="menu">☰</button></div></div>`;
+}
+function render(){
+  if(S.phase==='setup'){show('setup');setupRender();return}
+  show('game');renderSide(0);renderSide(1);renderBoard();renderOverlay();tick();
+}
+
+/* ---------- 카드 배치 (몰래) ---------- */
+function startArrange(o,count,then){S.arr={o,count,pick:[],stage:'cover',then};S.endAt=0;save();render()}
+function renderOverlay(){
+  const ov=$('#ov'),box=$('#ovBox');
+  if(!S.arr&&!S.ov){ov.classList.add('hidden');return}
+  ov.classList.remove('hidden');ov.style.transform=(S.arr&&S.set.face&&S.arr.o===1)?'rotate(180deg)':'';
+  const n=names();
+  if(S.ov){box.innerHTML=S.ov.html;return}
+  const A=S.arr,col=A.o?'#8fb2ff':'#ff8f97';
+  if(A.stage==='cover'){
+    box.innerHTML=`<span class="plaque">${A.count===4?'첫 배치 · 후공':'카드 배치'}</span><h2 class="serif" style="color:${col}">${esc(n[A.o])}님만 보세요</h2>
+     <p class="muted">${esc(n[1-A.o])}님은 화면을 보지 말아 주세요.<br>${A.count===4?'후공은 첫 묶음을 <b>다섯 장 중 네 장</b>으로 시작해요.':'다섯 장의 순서를 정해 엎어 둬요.'}</p>
+     <button class="btn gold big" data-act="arrOpen" style="max-width:360px">준비됐어요, 열기</button>`;
+    return;
+  }
+  const done=A.pick.length===A.count;
+  box.innerHTML=`<h2 class="serif" style="color:${col}">${esc(n[A.o])}님 카드 순서 정하기 <span class="small muted" id="arrTm"></span></h2>
+   <p class="muted small">쓰고 싶은 순서대로 카드를 누르세요. 다시 누르면 빠져요. 1번 카드가 맨 먼저 공개돼요.</p>
+   <div class="pick">${KEYS.map(k=>{const i=A.pick.indexOf(k);return `<button data-pick="${k}" class="${i>=0?'on':''}" aria-label="${CARDS[k].n}">${cardHTML(k)}${i>=0?`<span class="num">${i+1}</span>`:''}</button>`}).join('')}</div>
+   <div class="slots">${[...Array(A.count)].map((_,i)=>`<div class="slot${A.pick[i]?' f':''}">${i+1}. ${A.pick[i]?CARDS[A.pick[i]].n:''}</div>`).join('')}</div>
+   ${A.count===4?`<p class="small muted">${done?`빠지는 카드: <b>${CARDS[KEYS.find(k=>!A.pick.includes(k))].n}</b>`:'네 장을 고르면 남은 한 장은 이번 묶음에서 빠져요.'}</p>`:''}
+   <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="arrReset">다시 고르기</button><button class="btn gold" data-act="arrDone" ${done?'':'disabled'}>이 순서로 엎어 두기</button></div>`;
+}
+function finishArrange(){
+  const A=S.arr,P=S.p[A.o];P.order=A.pick.slice();P.used=[];P.face=null;
+  const then=A.then;S.arr=null;S.endAt=0;
+  S.ov={html:`<h2 class="serif">엎어 뒀어요!</h2><p class="muted">이제 상대가 화면을 봐도 돼요.</p><button class="btn gold big" data-act="ovNext" style="max-width:360px">확인</button>`,then};
+  save();render();
+}
+function afterArrange(then){
+  if(then==='second'){startArrange(1-S.starter,4,'reveal')}
+  else if(then==='reveal'){S.p[0].face=S.p[0].order.shift();S.p[1].face=S.p[1].order.shift();
+    S.ov={html:`<span class="plaque">공개</span><h2 class="serif">첫 카드를 동시에 뒤집어요</h2><p class="muted">${esc(names()[S.starter])}님(선공)부터 시작해요.</p><button class="btn gold big" data-act="ovNext" style="max-width:360px">시작!</button>`,then:'go'};save();render()}
+  else if(then==='go'){beginTurn(S.starter)}
+  else if(then==='afterRe'){const o=S.reOwner;S.p[o].face=S.p[o].order.shift();beginTurn(1-o)}
+}
+
+/* ---------- 차례 진행 ---------- */
+function beginTurn(o){S.phase='turn';S.mover=o;S.sel=null;S.forced=false;S.endAt=S.set.tMove?Date.now()+S.set.tMove*1000:0;save();render();banner(`${names()[o]}님 차례`)}
+function selectCell(x,y){
+  if(S.phase!=='turn'||S.arr||S.ov)return;
+  const P=S.p[S.mover],p=at(x,y);
+  if(S.sel!=null){
+    const sel=S.pieces[S.sel],t=targets(sel,P.face).find(q=>q.x===x&&q.y===y);
+    if(t){doMove(sel,t);return}
+  }
+  if(p&&p.o===S.mover){S.sel=targets(p,P.face).length?p.id:null;if(S.sel==null)toast?.('이 말은 이 카드로 갈 곳이 없어요');renderBoard();return}
+  S.sel=null;renderBoard();
+}
+function doMove(pc,t){
+  const o=S.mover,n=names(),cap=at(t.x,t.y);
+  S.last={fx:pc.x,fy:pc.y,tx:t.x,ty:t.y};
+  if(cap)cap.alive=false;pc.x=t.x;pc.y=t.y;S.sel=null;
+  let win=null;
+  if(cap&&cap.big)win=`${n[o]}님이 상대 큰 말을 잡았어요!`;
+  else if(pc.big&&pc.x===GOAL[o].x&&pc.y===GOAL[o].y)win=`${n[o]}님 큰 말이 ${'abcde'[pc.x]}${pc.y+1}에 입성했어요!`;
+  if(win){roundWin(o,win);return}
+  afterCard(o);
+}
+function afterCard(o){
+  const P=S.p[o];P.used.push(P.face);
+  if(P.order.length){P.face=P.order.shift();beginTurn(1-o)}
+  else{P.face=null;S.phase='re';S.reOwner=o;save();render();banner(`${names()[o]}님 카드를 다 썼어요\n다시 배치!`);
+    setTimeout(()=>{startArrange(o,5,'afterRe');S.endAt=0},900)}
+}
+function roundWin(o,why){
+  S.score[o]++;S.phase='end';S.endAt=0;const n=names(),over=S.score[o]>=S.set.wins;
+  S.ov={html:`<span class="plaque">${over?'FINAL WINNER':'ROUND '+S.round}</span><h2 class="serif" style="color:${o?'#8fb2ff':'#ff8f97'}">${esc(n[o])}님 승리!</h2><p>${esc(why)}</p><p class="muted">${esc(n[0])} ${S.score[0]} : ${S.score[1]} ${esc(n[1])}</p>
+   <button class="btn gold big" data-act="${over?'home':'nextRound'}" style="max-width:360px">${over?'처음 화면으로':'다음 라운드 ▶'}</button>${over?'':''}`};
+  save();render();
+}
+function startRound(){
+  S.pieces=startPieces();S.last=null;S.sel=null;S.p=[{order:[],used:[],face:null},{order:[],used:[],face:null}];S.phase='arr';
+  S.ov={html:`<span class="plaque">ROUND ${S.round}</span><h2 class="serif">${esc(names()[S.starter])}님 선공</h2><p class="muted">${S.round===1?'동전을 던져 정했어요. ':''}선공이 먼저 다섯 장, 후공은 네 장으로 시작해요.</p><button class="btn gold big" data-act="ovNext" style="max-width:360px">카드 배치하러 가기</button>`,then:'first'};
+  save();render();
+}
+
+/* ---------- 타이머 ---------- */
+function tick(){
+  for(const o of[0,1]){const el=document.getElementById('tm'+o);if(el)el.textContent=''}
+  if(S.phase==='setup')return;
+  const left=S.endAt?(S.endAt-Date.now())/1000:null;
+  if(S.arr&&S.arr.stage==='pick'){const e=$('#arrTm');if(e)e.textContent=left!=null?`· 남은 시간 ${fmt(left)}`:'';
+    if(left!=null&&left<=0){const A=S.arr;const rest=KEYS.filter(k=>!A.pick.includes(k)).sort(()=>Math.random()-.5);while(A.pick.length<A.count)A.pick.push(rest.pop());banner('시간 초과! 남은 칸은 무작위로 채웠어요');finishArrange()}
+    return}
+  if(S.phase==='turn'&&!S.forced&&left!=null){const el=document.getElementById('tm'+S.mover);if(el){el.textContent=fmt(left);el.classList.toggle('low',left<=15)}
+    if(left<=0){S.forced=true;S.endAt=0;S.sel=null;save();render();banner(`시간 초과!\n${names()[1-S.mover]}님이 대신 움직여요`)}}
+}
+setInterval(tick,250);
+
+/* ---------- 알림 ---------- */
+let bt;function banner(t){const b=$('#banner');b.textContent=t;b.classList.add('show');clearTimeout(bt);bt=setTimeout(()=>b.classList.remove('show'),1500)}
+const toast=t=>banner(t);
+let mActs=[];
+function modal(html,btns){$('#mcard').innerHTML=html+'<div class="mbtns">'+btns.map((b,i)=>`<button class="btn ${b.cls||''}" data-m="${i}">${b.t}</button>`).join('')+'</div>';mActs=btns;$('#modal').classList.remove('hidden')}
+$('#modal').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;$('#modal').classList.add('hidden');const f=mActs[+b.dataset.m].f;if(f)f()});
+function rules(){modal(`<h2 class="serif">카드 장기 규칙</h2><ol>
+<li>판은 가로 5칸(a~e) × 세로 6칸(1~6). 각자 <b>큰 말(왕관) 1개, 작은 말 3개</b>로 시작해요.</li>
+<li><b>이기는 법</b>: 상대 큰 말을 잡거나, 내 큰 말이 상대 큰 말의 시작 칸(테두리 칸)에 들어가면 승리. 그 칸에 말이 있어도 잡고 들어가면 돼요.</li>
+<li>말에는 행마법이 없어요. 내 차례에 <b>앞면 카드의 행마대로 아무 말이나 하나</b> 움직이고, 다음 카드를 뒤집어요.</li>
+<li>카드 5장: 🐭쥐 상하좌우 1칸 · 🐴말 L자 점프 · 🐵원숭이 주변 8칸 · 🐘코끼리 대각선 1~2칸(1칸째에 말이 있으면 거기서 멈춤, 상대 말이면 잡을 수 있음) · 🦒기린 상하좌우 정확히 2칸(뛰어넘기 가능, 1칸은 못 감)</li>
+<li>시작 전 두 사람이 카드 순서를 몰래 정해 엎어 둬요. <b>후공은 첫 묶음만 다섯 장 중 네 장</b>으로 시작해요. 첫 카드는 동시에 공개.</li>
+<li>한 묶음 안에서 카드는 한 번씩만 써요. 마지막 카드를 쓴 사람은 다섯 장 순서를 다시 정하고(3분), 첫 카드만 뒤집은 뒤 상대가 움직여요.</li>
+<li>한 수 제한 90초. 넘기면 <b>상대가 그 카드로 내 말을 대신</b> 움직여요(가장 나쁜 수를 고르겠죠?). 움직일 수 있는 말이 없으면 패스.</li>
+<li>내 말 위로는 못 가고, 상대 말 칸에 가면 잡아요. 라운드마다 판은 처음으로, 선공은 번갈아. 방송은 3판 2선승이에요.</li></ol>`,[{t:'알겠어요',cls:'gold'}])}
+function fullscreen(){const d=document,el=d.documentElement;try{const p=(d.fullscreenElement||d.webkitFullscreenElement)?(d.exitFullscreen||d.webkitExitFullscreen).call(d):(el.requestFullscreen||el.webkitRequestFullscreen).call(el);if(p&&p.catch)p.catch(()=>banner('여기서는 전체화면이 안 돼요'))}catch(e){banner('여기서는 전체화면이 안 돼요')}}
+
+/* ---------- 시작 화면 ---------- */
+function setupRender(){
+  $('#nR').value=S.set.nR;$('#nB').value=S.set.nB;$('#tMove').value=S.set.tMove;$('#tArr').value=S.set.tArr;$('#wins').value=S.set.wins;$('#face').checked=S.set.face;
+  $('#resumeBtn').classList.toggle('hidden',!(S.resumable&&S.savedPhase&&S.pieces));
+}
+function readSetup(){S.set={nR:$('#nR').value.trim(),nB:$('#nB').value.trim(),tMove:+$('#tMove').value,tArr:+$('#tArr').value,wins:+$('#wins').value,face:$('#face').checked}}
+
+/* ---------- 버튼 ---------- */
+const ACT={
+  rules,fs:fullscreen,
+  start:()=>{readSetup();S.savedPhase=null;S.ov=null;S.arr=null;S.score=[0,0];S.round=1;S.starter=Math.random()<.5?0:1;S.resumable=true;startRound()},
+  resume:()=>{readSetup();S.phase=S.savedPhase;S.savedPhase=null;
+    if(S.phase==='re'&&!S.arr)startArrange(S.reOwner,5,'afterRe');
+    if(S.phase==='turn'&&!S.forced)S.endAt=S.set.tMove?Date.now()+S.set.tMove*1000:0;
+    if(S.arr&&S.arr.stage==='pick')S.endAt=S.set.tArr?Date.now()+S.set.tArr*1000:0;
+    save();render()},
+  ovNext:()=>{const then=S.ov.then;S.ov=null;
+    if(then==='first'){startArrange(S.starter,5,'second');return}
+    afterArrange(then)},
+  arrOpen:()=>{S.arr.stage='pick';S.endAt=S.set.tArr?Date.now()+S.set.tArr*1000:0;save();render()},
+  arrReset:()=>{S.arr.pick=[];renderOverlay();tick()},
+  arrDone:()=>{if(S.arr.pick.length===S.arr.count)finishArrange()},
+  pass:()=>{const o=S.mover;banner(`${names()[o]}님 패스`);afterCard(o)},
+  nextRound:()=>{S.round++;S.starter=1-S.starter;S.ov=null;startRound()},
+  home:()=>{S.ov=null;S.arr=null;S.phase='setup';S.resumable=false;S.savedPhase=null;S.endAt=0;save();render()},
+  menu:()=>modal('<h2 class="serif">메뉴</h2>',[{t:'규칙 보기',f:rules},{t:'전체화면',f:fullscreen},{t:'이 라운드 다시 시작',f:()=>{S.ov=null;S.arr=null;startRound()}},{t:'처음 화면',f:()=>modal('<h2>처음 화면으로 갈까요?</h2><p class="muted">지금 게임은 끝나요.</p>',[{t:'취소'},{t:'처음으로',cls:'red',f:ACT.home}])},{t:'닫기',cls:'gold'}])
+};
+document.addEventListener('click',e=>{
+  const t=e.target;
+  const c=t.closest('[data-cell]');if(c){const[x,y]=c.dataset.cell.split(',').map(Number);selectCell(x,y);return}
+  const pk=t.closest('[data-pick]');if(pk&&S.arr){const k=pk.dataset.pick,A=S.arr,i=A.pick.indexOf(k);
+    if(i>=0)A.pick.splice(i,1);else if(A.pick.length<A.count)A.pick.push(k);renderOverlay();tick();return}
+  const b=t.closest('[data-act]');if(b&&!b.disabled&&ACT[b.dataset.act])ACT[b.dataset.act](b);
+});
+// 내 남은 순서: 누르고 있는 동안만
+const peek=$('#peek');
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-peek]');if(!b)return;e.preventDefault();const o=+b.dataset.peek,P=S.p[o];
+  peek.innerHTML=P.order.length?P.order.map((k,i)=>`<div style="text-align:center;font-size:13px">${i+1}번<br>${cardHTML(k)}</div>`).join(''):'<div class="muted" style="padding:10px">엎어 둔 카드가 없어요</div>';
+  const r=b.closest('.side').getBoundingClientRect();
+  peek.style.top='';peek.style.bottom='';
+  if(o===0)peek.style.bottom=(innerHeight-r.top+8)+'px';else peek.style.top=(r.bottom+8)+'px';
+  peek.style.transform='translateX(-50%)'+(S.set.face&&o===1?' rotate(180deg)':'');
+  peek.classList.remove('hidden')});
+const hidePeek=()=>peek.classList.add('hidden');
+document.addEventListener('pointerup',hidePeek);document.addEventListener('pointercancel',hidePeek);
+window.addEventListener('resize',sizeBoard);
+
+if(S.phase!=='setup'&&S.pieces&&S.resumable&&S.phase!=='end'){S.savedPhase=S.phase}else S.savedPhase=null;
+S.phase='setup';render();
+}
+</script>
+</body>
+</html>
