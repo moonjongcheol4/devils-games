@@ -85,6 +85,31 @@ input[type=text],select{width:100%;height:50px;border-radius:10px;border:1px sol
 .kcard.back{background:repeating-linear-gradient(45deg,#2a2d47,#2a2d47 6px,#22253c 6px,#22253c 12px);border-color:var(--gold);height:128px;justify-content:center;color:var(--gold);font:800 26px Georgia,serif}
 .kcard.none{opacity:.3}
 @media (max-height:760px){.kcard{width:78px}.kcard svg{width:54px;height:54px}.kcard .kd{display:none}.kcard.back{height:96px}}
+/* coin toss */
+.coinStage{position:relative;height:250px;padding-top:70px;display:flex;align-items:center;justify-content:center;perspective:900px;margin:10px 0}
+.coin{width:150px;height:150px;position:relative;transform-style:preserve-3d;animation:toss 2.4s cubic-bezier(.2,.7,.25,1) forwards}
+.coin .face{position:absolute;inset:0;border-radius:50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:6px solid #c9a85a;box-shadow:inset 0 -10px 18px rgba(0,0,0,.3),inset 0 8px 12px rgba(255,255,255,.25)}
+.coin .face svg{width:56px;height:56px}
+.coin .face span{font-weight:800;font-size:15px;color:#fff;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.coin .fr{background:radial-gradient(circle at 35% 30%,#ff6a73,var(--red) 55%,#9a1424)}
+.coin .bk{background:radial-gradient(circle at 35% 30%,#5f8ef0,var(--blue) 55%,#122f6a);transform:rotateY(180deg)}
+.coinShadow{position:absolute;bottom:0;width:120px;height:16px;border-radius:50%;background:rgba(0,0,0,.45);filter:blur(4px);animation:shadow 2.4s ease forwards}
+@keyframes toss{0%{transform:translateY(0) rotateY(0)}45%{transform:translateY(-70px) rotateY(calc(var(--end)*.55))}100%{transform:translateY(0) rotateY(var(--end))}}
+@keyframes shadow{0%{transform:scale(1);opacity:.6}45%{transform:scale(.55);opacity:.25}100%{transform:scale(1);opacity:.6}}
+.coinResult{opacity:0;animation:appear .5s ease 2.45s forwards}
+@keyframes appear{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.coin{animation-duration:.01s}.coinShadow{animation:none}.coinResult{animation-delay:0s}}
+/* mini board in arrange screen */
+.arrTop{display:flex;gap:14px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px 0 2px}
+.mini-board{display:grid;grid-template-columns:repeat(5,34px);grid-template-rows:repeat(6,34px);border:2px solid #777;filter:drop-shadow(0 6px 12px rgba(0,0,0,.5))}
+.mc{position:relative;background:var(--cell);border:1px solid #9d9a92;display:flex;align-items:center;justify-content:center}
+.mc.alt{background:var(--cell2)}
+.mc.tgtR::after,.mc.tgtB::after{content:"";position:absolute;inset:3px;border:2px solid;border-radius:3px}
+.mc.tgtR::after{border-color:rgba(210,43,58,.8)}.mc.tgtB::after{border-color:rgba(31,79,166,.85)}
+.mc.last{box-shadow:inset 0 0 0 3px rgba(201,168,90,.7)}
+.mc .pc{width:84%}.mc .pc.small{width:64%}
+.arrInfo{display:flex;flex-direction:column;align-items:center;max-width:220px;text-align:center}
+.arrInfo .kcard{width:84px;margin-top:4px}.arrInfo .kcard svg{width:56px;height:56px}.arrInfo .kd{display:none}
 /* overlays */
 .ov{position:fixed;inset:0;z-index:40;background:rgba(14,15,18,.97);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
 .ov .box{width:min(760px,100%);text-align:center}
@@ -245,15 +270,23 @@ function renderSide(o){
     <div class="acts"><button data-peek="${o}">🔒 내 순서 (누르고 있기)</button>${active&&!anyMove(o,P.face)?`<button data-act="pass">패스</button>`:''}<button data-act="menu">☰</button></div></div>`;
 }
 function render(){
-  if(S.phase==='setup'){show('setup');setupRender();return}
+  if(S.phase==='setup'){$('#ov').classList.add('hidden');$('#ovBox').innerHTML='';$('#peek').classList.add('hidden');show('setup');setupRender();return}
   show('game');renderSide(0);renderSide(1);renderBoard();renderOverlay();tick();
 }
 
 /* ---------- 카드 배치 (몰래) ---------- */
 function startArrange(o,count,then){S.arr={o,count,pick:[],stage:'cover',then};S.endAt=0;save();render()}
+function miniBoard(viewer){
+  // 지금 판 모양 (누르기 없음). 마주 앉기면 위쪽 사람 시점으로 돌림
+  let h='<div class="mini-board" aria-label="지금 판">';
+  for(let row=5;row>=0;row--)for(let x=0;x<5;x++){const p=at(x,row);
+    let cls='mc'+((x+row)%2?' alt':'')+(x===2&&row===5?' tgtR':'')+(x===2&&row===0?' tgtB':'')+(S.last&&S.last.tx===x&&S.last.ty===row?' last':'');
+    h+=`<div class="${cls}">${p?`<div class="pc ${p.o?'b':'r'}${p.big?'':' small'}">${p.big?crown():pawn()}</div>`:''}</div>`}
+  return h+'</div>';
+}
 function renderOverlay(){
   const ov=$('#ov'),box=$('#ovBox');
-  if(!S.arr&&!S.ov){ov.classList.add('hidden');return}
+  if(!S.arr&&!S.ov){ov.classList.add('hidden');box.innerHTML='';return}
   ov.classList.remove('hidden');ov.style.transform=(S.arr&&S.set.face&&S.arr.o===1)?'rotate(180deg)':'';
   const n=names();
   if(S.ov){box.innerHTML=S.ov.html;return}
@@ -265,7 +298,11 @@ function renderOverlay(){
     return;
   }
   const done=A.pick.length===A.count;
+  const opp=S.p[1-A.o];
   box.innerHTML=`<h2 class="serif" style="color:${col}">${esc(n[A.o])}님 카드 순서 정하기 <span class="small muted" id="arrTm"></span></h2>
+   <div class="arrTop">${miniBoard(A.o)}<div class="arrInfo"><div class="small muted">지금 판 모양</div>
+     <div class="small" style="margin-top:6px">${esc(n[1-A.o])}님 앞면 카드</div>${opp.face?cardHTML(opp.face):'<div class="small muted">아직 없음</div>'}
+     <div class="small muted" style="margin-top:6px">${esc(n[1-A.o])}님이 이번 묶음에서 쓴 카드: ${opp.used.length?opp.used.map(k=>CARDS[k].n).join(', '):'없음'}</div></div></div>
    <p class="muted small">쓰고 싶은 순서대로 카드를 누르세요. 다시 누르면 빠져요. 1번 카드가 맨 먼저 공개돼요.</p>
    <div class="pick">${KEYS.map(k=>{const i=A.pick.indexOf(k);return `<button data-pick="${k}" class="${i>=0?'on':''}" aria-label="${CARDS[k].n}">${cardHTML(k)}${i>=0?`<span class="num">${i+1}</span>`:''}</button>`}).join('')}</div>
    <div class="slots">${[...Array(A.count)].map((_,i)=>`<div class="slot${A.pick[i]?' f':''}">${i+1}. ${A.pick[i]?CARDS[A.pick[i]].n:''}</div>`).join('')}</div>
@@ -322,7 +359,13 @@ function roundWin(o,why){
 }
 function startRound(){
   S.pieces=startPieces();S.last=null;S.sel=null;S.p=[{order:[],used:[],face:null},{order:[],used:[],face:null}];S.phase='arr';
-  S.ov={html:`<span class="plaque">ROUND ${S.round}</span><h2 class="serif">${esc(names()[S.starter])}님 선공</h2><p class="muted">${S.round===1?'동전을 던져 정했어요. ':''}선공이 먼저 다섯 장, 후공은 네 장으로 시작해요.</p><button class="btn gold big" data-act="ovNext" style="max-width:360px">카드 배치하러 가기</button>`,then:'first'};
+  const n=names(),st=S.starter,col=st?'#8fb2ff':'#ff8f97';
+  const info=`<h2 class="serif" style="color:${col}">${esc(n[st])}님 선공</h2><p class="muted">선공이 먼저 다섯 장, 후공은 네 장으로 시작해요.</p><button class="btn gold big" data-act="ovNext" style="max-width:360px">카드 배치하러 가기</button>`;
+  S.ov={html:S.round===1&&!S.coinShown?`<span class="plaque">ROUND 1 · 동전 던지기</span>
+    <div class="coinStage"><div class="coin" style="--end:${st?1980:1800}deg"><div class="face fr">${crown()}<span>${esc(n[0])}</span></div><div class="face bk">${crown()}<span>${esc(n[1])}</span></div></div><div class="coinShadow"></div></div>
+    <div class="coinResult">${info}</div>`
+   :`<span class="plaque">ROUND ${S.round}</span>${info}`,then:'first'};
+  if(S.round===1)S.coinShown=true;
   save();render();
 }
 
@@ -366,7 +409,7 @@ function readSetup(){S.set={nR:$('#nR').value.trim(),nB:$('#nB').value.trim(),tM
 /* ---------- 버튼 ---------- */
 const ACT={
   rules,fs:fullscreen,
-  start:()=>{readSetup();S.savedPhase=null;S.ov=null;S.arr=null;S.score=[0,0];S.round=1;S.starter=Math.random()<.5?0:1;S.resumable=true;startRound()},
+  start:()=>{readSetup();S.savedPhase=null;S.ov=null;S.arr=null;S.coinShown=false;S.score=[0,0];S.round=1;S.starter=Math.random()<.5?0:1;S.resumable=true;startRound()},
   resume:()=>{readSetup();S.phase=S.savedPhase;S.savedPhase=null;
     if(S.phase==='re'&&!S.arr)startArrange(S.reOwner,5,'afterRe');
     if(S.phase==='turn'&&!S.forced)S.endAt=S.set.tMove?Date.now()+S.set.tMove*1000:0;
